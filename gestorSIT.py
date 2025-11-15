@@ -127,6 +127,54 @@ class GestorSIT: #Definiendo la clase GestorSIT
                 total += ti.monto
         return total
 
+    def generar_reporte_txt(self, nombre_archivo=None):
+        """Genera un reporte de ventas en formato TXT."""
+        if nombre_archivo is None:
+            nombre_archivo = f"reporte_ventas_{datetime.datetime.now().strftime('%Y%m%d_%H%M%S')}.txt"
+        
+        oris, dins = self.contar_tiquetes_por_estacion()
+        total_ingresos = sum(t.monto for t in self.tiquetes.values())
+        total_tiquetes = len(self.tiquetes)
+        
+        with open(nombre_archivo, 'w', encoding='utf-8') as f:
+            f.write("="*60 + "\n")
+            f.write("REPORTE DE VENTAS - SIT-CR\n")
+            f.write("Sistema Nacional de Tren Interurbano\n")
+            f.write(f"Fecha: {datetime.datetime.now().strftime('%d/%m/%Y %H:%M:%S')}\n")
+            f.write("="*60 + "\n\n")
+            
+            f.write("RESUMEN GENERAL\n")
+            f.write("-"*60 + "\n")
+            f.write(f"Total de tiquetes vendidos: {total_tiquetes}\n")
+            f.write(f"Total de ingresos: ₡{total_ingresos:,}\n")
+            f.write(f"Tarifa base: ₡{self.tarifa_base}\n")
+            f.write(f"Total de usuarios: {len(self.usuarios)}\n\n")
+            
+            f.write("TIQUETES POR ESTACION (ORIGEN)\n")
+            f.write("-"*60 + "\n")
+            for estacion, cantidad in sorted(oris.items()):
+                f.write(f"{estacion}: {cantidad}\n")
+            f.write("\n")
+            
+            f.write("TIQUETES POR ESTACION (DESTINO)\n")
+            f.write("-"*60 + "\n")
+            for estacion, cantidad in sorted(dins.items()):
+                f.write(f"{estacion}: {cantidad}\n")
+            f.write("\n")
+            
+            f.write("DETALLE DE TIQUETES\n")
+            f.write("-"*60 + "\n")
+            f.write(f"{'Codigo':<10} {'Usuario':<12} {'Origen':<15} {'Destino':<15} {'Monto':<10}\n")
+            f.write("-"*60 + "\n")
+            for codigo in self.historial:
+                ti = self.tiquetes[codigo]
+                f.write(f"{ti.codigo:<10} {ti.cedula_usuario:<12} {ti.origen:<15} {ti.destino:<15} ₡{ti.monto:<9}\n")
+            
+            f.write("="*60 + "\n")
+            f.write(f"Reporte generado: {nombre_archivo}\n")
+        
+        return nombre_archivo
+
     # Menú interactivo simple que usa los métodos anteriores
     def menu_principal(self):
         while True:
@@ -140,7 +188,8 @@ class GestorSIT: #Definiendo la clase GestorSIT
             print("[ 3 ] Marcar tiquete como usado")
             print("[ 4 ] Mostrar estaciones")
             print("[ 5 ] Estadísticas")
-            print("[ 6 ] Salir")
+            print("[ 6 ] Generar reporte de ventas")
+            print("[ 7 ] Salir")
 
             opcion = input("Seleccione una opción: ")
 
@@ -241,6 +290,12 @@ class GestorSIT: #Definiendo la clase GestorSIT
                 self._pause()
 
             elif opcion == "6":
+                print("\n[ Opción: Generar reporte de ventas ]\n")
+                archivo = self.generar_reporte_txt()
+                print(f"Reporte generado exitosamente: {archivo}")
+                self._pause()
+
+            elif opcion == "7":
                 print("\nSaliendo del sistema...\n")
                 break
 

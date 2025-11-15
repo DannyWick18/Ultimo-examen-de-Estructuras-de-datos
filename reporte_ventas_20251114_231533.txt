@@ -1,0 +1,25 @@
+============================================================
+REPORTE DE VENTAS - SIT-CR
+Sistema Nacional de Tren Interurbano
+Fecha: 14/11/2025 23:15:33
+============================================================
+
+RESUMEN GENERAL
+------------------------------------------------------------
+Total de tiquetes vendidos: 0
+Total de ingresos: ₡0
+Tarifa base: ₡500
+Total de usuarios: 0
+
+TIQUETES POR ESTACION (ORIGEN)
+------------------------------------------------------------
+
+TIQUETES POR ESTACION (DESTINO)
+------------------------------------------------------------
+
+DETALLE DE TIQUETES
+------------------------------------------------------------
+Codigo     Usuario      Origen          Destino         Monto     
+------------------------------------------------------------
+============================================================
+Reporte generado: reporte_ventas_20251114_231533.txt
