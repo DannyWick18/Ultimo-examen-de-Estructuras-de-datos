@@ -1,11 +1,132 @@
-from grafoLineas import GrafoLineas
+from grafoLineas import GrafoLineas # Importamos la clase GrafoLineas desde grafoLineas.py
+from tiquete import Tiquete
+from usuario import Usuario
+from collections import defaultdict
+import datetime
+import os
 
-class GestorSIT:
-    def __init__(self):
-        self.grafoLineas = GrafoLineas.crear_red_sit_cr()
 
+class GestorSIT: #Definiendo la clase GestorSIT
+    def __init__(self, tarifa_base=500): #Metodo constructor, se ejecuta al crear una instancia de la clase
+        self.grafoLineas = GrafoLineas.crear_red_sit_cr() # Crea la red de SITCR usando el método de clase crear_red_sit_cr
+
+        # almacenamiento de usuarios y tiquetes
+        self.usuarios = {}             # cedula -> Usuario
+        self.tiquetes = {}            # codigo -> Tiquete
+        self.historial = []           # lista de códigos (ordenados por fecha de compra)
+
+        # contadores y estadísticas
+        self.contador_tiquetes = 1
+        self.estacion_origen_count = defaultdict(int)
+        self.estacion_destino_count = defaultdict(int)
+
+        # tarifa y descuentos disponibles
+        self.tarifa_base = tarifa_base
+        self.categorias_descuento = {
+            "estudiante": 0.50,
+            "adulto_mayor": 0.30,
+            "funcionario": 0.20
+        }
+
+    def _generar_codigo(self):
+        codigo = f"T{self.contador_tiquetes:03d}"
+        self.contador_tiquetes += 1
+        return codigo
+
+    def _clear_screen(self):
+        """Limpia la pantalla de la terminal de forma portátil."""
+        try:
+            os.system('cls' if os.name == 'nt' else 'clear')
+        except Exception:
+            # si falla, no rompemos la ejecución
+            pass
+
+    def _pause(self):
+        """Pausa la ejecución para que el usuario pueda leer la salida."""
+        try:
+            if os.name == 'nt':
+                os.system('pause')
+            else:
+                input('Presione Enter para continuar...')
+        except Exception:
+            pass
+
+    def comprar_tiquete(self, cedula, nombre, origen, destino, categoria_descuento=None):
+        """Compra un tiquete programáticamente. Devuelve el objeto Tiquete o lanza ValueError."""
+        # validar ruta
+        if not self.grafoLineas.existe_ruta(origen, destino):
+            raise ValueError(f"No existe ruta entre {origen} y {destino}.")
+
+        # crear o recuperar usuario
+        if cedula not in self.usuarios:
+            usuario = Usuario(cedula, nombre, categoria_descuento)
+            self.usuarios[cedula] = usuario
+        else:
+            usuario = self.usuarios[cedula]
+            # si se proporciona una nueva categoría, actualizamos
+            if categoria_descuento is not None:
+                usuario.actualizar_categoria(categoria_descuento)
+
+        # calcular costo y aplicar descuento
+        monto_base = self.grafoLineas.calcular_costo(origen, destino, tarifa_base=self.tarifa_base)
+        if monto_base is None:
+            raise ValueError("Ruta no disponible para calcular costo.")
+
+        descuento_pct = 0.0
+        if usuario.categoria_descuento:
+            descuento_pct = self.categorias_descuento.get(usuario.categoria_descuento, 0.0)
+        # si se pasó explicitamente categoria_descuento, tiene preferencia
+        if categoria_descuento is not None:
+            descuento_pct = self.categorias_descuento.get(categoria_descuento, descuento_pct)
+
+        monto_final = int(monto_base * (1 - descuento_pct))
+
+        codigo = self._generar_codigo()
+        ti = Tiquete(codigo, cedula, origen, destino, monto_final, descuento_aplicado=descuento_pct)
+
+        # almacenar
+        self.tiquetes[codigo] = ti
+        usuario.agregar_tiquete(codigo)
+        self.historial.append(codigo)
+
+        # estadísticas
+        self.estacion_origen_count[origen] += 1
+        self.estacion_destino_count[destino] += 1
+
+        return ti
+
+    def consultar_tiquetes_por_usuario(self, cedula):
+        if cedula not in self.usuarios:
+            return []
+        usuario = self.usuarios[cedula]
+        return [self.tiquetes[c] for c in usuario.obtener_tiquetes() if c in self.tiquetes]
+
+    def marcar_tiquete_usado(self, codigo):
+        if codigo not in self.tiquetes:
+            raise ValueError("Código de tiquete no encontrado.")
+        ti = self.tiquetes[codigo]
+        if ti.esta_usado():
+            raise ValueError("El tiquete ya fue marcado como usado o anulado.")
+        ti.marcar_usado()
+        return ti
+
+    def contar_tiquetes_por_estacion(self):
+        # devuelve dos diccionarios (origenes, destinos)
+        return dict(self.estacion_origen_count), dict(self.estacion_destino_count)
+
+    def ingresos_entre_fechas(self, fecha_inicio, fecha_fin):
+        """Suma ingresos entre dos datetimes (inclusive inicio, exclusivo fin)."""
+        total = 0
+        for ti in self.tiquetes.values():
+            if fecha_inicio <= ti.fecha_compra < fecha_fin:
+                total += ti.monto
+        return total
+
+    # Menú interactivo simple que usa los métodos anteriores
     def menu_principal(self):
         while True:
+            # limpiar pantalla antes de mostrar el menú
+            self._clear_screen()
             print("--------------------------------------------")
             print("SIT-CR: Sistema Nacional de Tren Interurbano")
             print("---------------------------------------------\n")
@@ -13,31 +134,115 @@ class GestorSIT:
             print("[ 2 ] Consultar tiquetes por usuario")
             print("[ 3 ] Marcar tiquete como usado")
             print("[ 4 ] Mostrar estaciones")
-            print("[ 5 ] Salir")
+            print("[ 5 ] Estadísticas")
+            print("[ 6 ] Salir")
 
             opcion = input("Seleccione una opción: ")
 
+            # limpiar pantalla antes de procesar la opción seleccionada
+            self._clear_screen()
+
             if opcion == "1":
                 print("\n[ Opción: Comprar tiquete ]\n")
+                cedula = input("Cédula: ")
+                nombre = input("Nombre: ")
+
+                # Seleccionar estación origen por número
+                estaciones = self.grafoLineas.obtener_estaciones()
+                print('\nSeleccione estación de origen:')
+                for i, e in enumerate(estaciones, start=1):
+                    print(f"[ {i} ] {e}")
+                while True:
+                    try:
+                        idx = int(input("Número estación origen: "))
+                        if 1 <= idx <= len(estaciones):
+                            origen = estaciones[idx-1]
+                            break
+                    except ValueError:
+                        pass
+                    print("Selección inválida, intente de nuevo.")
+
+                # Seleccionar estación destino por número
+                print('\nSeleccione estación de destino:')
+                for i, e in enumerate(estaciones, start=1):
+                    print(f"[ {i} ] {e}")
+                while True:
+                    try:
+                        idx = int(input("Número estación destino: "))
+                        if 1 <= idx <= len(estaciones):
+                            destino = estaciones[idx-1]
+                            break
+                    except ValueError:
+                        pass
+                    print("Selección inválida, intente de nuevo.")
+
+                # Seleccionar categoría de descuento por número
+                categorias = [None] + list(self.categorias_descuento.keys())
+                print('\nSeleccione categoría de descuento:')
+                for i, c in enumerate(categorias):
+                    label = c if c is not None else "Sin descuento"
+                    print(f"[ {i} ] {label}")
+                while True:
+                    try:
+                        idx = int(input("Número categoría (0 = Sin descuento): "))
+                        if 0 <= idx < len(categorias):
+                            categoria = categorias[idx]
+                            break
+                    except ValueError:
+                        pass
+                    print("Selección inválida, intente de nuevo.")
+                try:
+                    ti = self.comprar_tiquete(cedula, nombre, origen, destino, categoria)
+                    print("Tiquete comprado con éxito:\n", ti)
+                except ValueError as e:
+                    print("Error al comprar tiquete:", e)
+                # Pausar para que el usuario vea el resultado
+                self._pause()
 
             elif opcion == "2":
                 print("\n[ Opción: Consultar tiquetes por usuario ]\n")
+                cedula = input("Cédula usuario: ")
+                tiquetes = self.consultar_tiquetes_por_usuario(cedula)
+                if not tiquetes:
+                    print("No se encontraron tiquetes para esa cédula.")
+                else:
+                    for t in tiquetes:
+                        print(t)
+                self._pause()
 
             elif opcion == "3":
                 print("\n[ Opción: Marcar tiquete como usado ]\n")
+                codigo = input("Código tiquete: ")
+                try:
+                    ti = self.marcar_tiquete_usado(codigo)
+                    print("Tiquete marcado como usado:\n", ti)
+                except ValueError as e:
+                    print("Error:", e)
+                self._pause()
 
             elif opcion == "4":
                 print("\n[ Opción: Mostrar estaciones ]\n") 
                 print("\n--- Estaciones Disponibles ---")
                 for est in self.grafoLineas.obtener_estaciones():
                     print("•", est)
+                self._pause()
 
             elif opcion == "5":
+                print("\n[ Opción: Estadísticas ]\n")
+                oris, dins = self.contar_tiquetes_por_estacion()
+                print("Tiquetes por estación (origen):", oris)
+                print("Tiquetes por estación (destino):", dins)
+                print("Total ingresos históricos:", sum(t.monto for t in self.tiquetes.values()))
+                self._pause()
+
+            elif opcion == "6":
                 print("\nSaliendo del sistema...\n")
                 break
 
             else:
                 print("\nOpción inválida, intente de nuevo.\n")
+                self._pause()
+
 
 if __name__ == "__main__":
     GestorSIT().menu_principal()
