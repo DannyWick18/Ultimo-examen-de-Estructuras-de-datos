@@ -1,9 +1,9 @@
 from grafoLineas import GrafoLineas # Importamos la clase GrafoLineas desde grafoLineas.py
-from tiquete import Tiquete
-from usuario import Usuario
-from collections import defaultdict
-import datetime
-import os
+from tiquete import Tiquete # Importamos la clase Tiquete desde tiquete.py
+from usuario import Usuario # Importamos la clase Usuario desde usuario.py
+from collections import defaultdict # Importamos defaultdict para conteos automáticos
+import datetime # Importamos datetime para manejo de fechas
+import os # Importamos os para operaciones del sistema (limpiar pantalla, pausar)
 
 
 class GestorSIT: #Definiendo la clase GestorSIT
@@ -20,7 +20,7 @@ class GestorSIT: #Definiendo la clase GestorSIT
         self.estacion_origen_count = defaultdict(int)
         self.estacion_destino_count = defaultdict(int)
 
-        # tarifa y descuentos disponibles
+        # tarifa y descuentos disponibles, se pueden modifcar desde aqui
         self.tarifa_base = tarifa_base
         self.categorias_descuento = {
             "estudiante": 0.50,
@@ -28,30 +28,33 @@ class GestorSIT: #Definiendo la clase GestorSIT
             "funcionario": 0.20
         }
 
-    def _generar_codigo(self):
+    def _generar_codigo(self): #Metodo privado para generar un código único para cada tiquete
         codigo = f"T{self.contador_tiquetes:03d}"
         self.contador_tiquetes += 1
         return codigo
 
-    def _clear_screen(self):
-        """Limpia la pantalla de la terminal de forma portátil."""
+    def _clear_screen(self): #Metodo privado para limpiar la pantalla de la terminal
+        #Limpia la pantalla de la terminal llamando la funcion necesaria segun el sistema operativo
         try:
             os.system('cls' if os.name == 'nt' else 'clear')
         except Exception:
             # si falla, no rompemos la ejecución
             pass
 
-    def _pause(self):
-        """Pausa la ejecución para que el usuario pueda leer la salida."""
+    def _pause(self): #Metodo privado para pausar la ejecución y esperar a que el usuario presione una tecla
+        #Pausa la ejecución para que el usuario pueda leer la salida, segun el sistema operativo
         try:
             if os.name == 'nt':
                 os.system('pause')
             else:
-                input('Presione Enter para continuar...')
+                input('Presione Enter para continuar...') 
         except Exception:
+            #Si falla, no rompemos la ejecución
             pass
 
-    def comprar_tiquete(self, cedula, nombre, origen, destino, categoria_descuento=None):
+    #Metodo para comprar un tiquete
+    #Este recibe como parametros los datos del usuario
+    def comprar_tiquete(self, cedula, nombre, origen, destino, categoria_descuento=None): 
         """Compra un tiquete programáticamente. Devuelve el objeto Tiquete o lanza ValueError."""
         # validar ruta
         if not self.grafoLineas.existe_ruta(origen, destino):
@@ -72,16 +75,18 @@ class GestorSIT: #Definiendo la clase GestorSIT
         if monto_base is None:
             raise ValueError("Ruta no disponible para calcular costo.")
 
-        descuento_pct = 0.0
+        descuento_pct = 0.0 # sin descuento por defecto
+        # si el usuario tiene categoria de descuento, se aplica
         if usuario.categoria_descuento:
             descuento_pct = self.categorias_descuento.get(usuario.categoria_descuento, 0.0)
         # si se pasó explicitamente categoria_descuento, tiene preferencia
         if categoria_descuento is not None:
             descuento_pct = self.categorias_descuento.get(categoria_descuento, descuento_pct)
 
-        monto_final = int(monto_base * (1 - descuento_pct))
+        monto_final = int(monto_base * (1 - descuento_pct)) # monto final con descuento aplicado
 
-        codigo = self._generar_codigo()
+        codigo = self._generar_codigo() # generar código único
+        #Crear el tiquete con los datos proporcionados
         ti = Tiquete(codigo, cedula, origen, destino, monto_final, descuento_aplicado=descuento_pct)
 
         # almacenar
@@ -93,21 +98,21 @@ class GestorSIT: #Definiendo la clase GestorSIT
         self.estacion_origen_count[origen] += 1
         self.estacion_destino_count[destino] += 1
 
-        return ti
+        return ti # devolver el tiquete creado
 
-    def consultar_tiquetes_por_usuario(self, cedula):
-        if cedula not in self.usuarios:
-            return []
+    def consultar_tiquetes_por_usuario(self, cedula): #Metodo para consultar los tiquetes de un usuario por su cédula
+        if cedula not in self.usuarios: #Si la cedula no se encuntra en los usuarios
+            return [] #Devuelve una lista vacía
         usuario = self.usuarios[cedula]
-        return [self.tiquetes[c] for c in usuario.obtener_tiquetes() if c in self.tiquetes]
+        return [self.tiquetes[c] for c in usuario.obtener_tiquetes() if c in self.tiquetes] #Devuelve la lista de tiquetes del usuario
 
     def marcar_tiquete_usado(self, codigo):
-        if codigo not in self.tiquetes:
+        if codigo not in self.tiquetes: #Si el código del tiquete no se encuentra en los tiquetes
             raise ValueError("Código de tiquete no encontrado.")
         ti = self.tiquetes[codigo]
-        if ti.esta_usado():
+        if ti.esta_usado(): #Si el tiquete ya fue usado o anulado
             raise ValueError("El tiquete ya fue marcado como usado o anulado.")
-        ti.marcar_usado()
+        ti.marcar_usado() #Marca el tiquete como usado, caso de que no pase nada de lo anterior
         return ti
 
     def contar_tiquetes_por_estacion(self):
